@@ -353,6 +353,16 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   --tip-bg:#efe7dc; --tip-fg:#211d19;
   --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow-md:0 2px 6px rgba(0,0,0,.45);
 }
+
+/* unit pickers */
+.slider.u{grid-template-columns:minmax(0,1fr) 84px 60px}
+.f:has(.slider.u){grid-template-columns:minmax(0,1fr)}
+.f:has(.slider.u)>label{margin-bottom:8px;font-weight:500}
+.f:has(.slider.u) .hint{grid-column:1}
+.numu{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px}
+select.unit{padding:0 22px 0 8px;font:500 12px/1 var(--mono);color:var(--fg-2);background-color:var(--hover);background-position:right 6px center}
+.unit-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.unit-row label{display:block;font-size:11px;line-height:16px;color:var(--muted);margin-bottom:4px}
 </style>
 <style id="gen"></style>
 </head>
@@ -546,7 +556,7 @@ function defaults(){
   const styles={};
   STYLE_DEFS.forEach(d=>styles[d.id]={fam:d.fam,step:d.step??0,override:{desktop:d.fixed??null,mobile:d.fixed??null},weight:d.weight,lh:d.lh,ls:d.ls,wdth:100,upper:!!d.upper,color:d.color||'text',em:d.em??0.9});
   const space={desktop:{},mobile:{}};SPACE_FLAT.forEach(([k,,dv,mv])=>{space.desktop[k]=dv;space.mobile[k]=mv});
-  return{v:1,mode:'desktop',page:'home',section:'scale',sel:null,ui:{side:true,insp:true,checks:true,focus:false,theme:'system',min:{}},
+  return{v:1,mode:'desktop',page:'home',section:'scale',sel:null,ui:{side:true,insp:true,checks:true,focus:false,theme:'system',min:{},units:{size:'px',lh:'x',ls:'em',space:'px'}},
     fonts:{head:'Instrument Sans',body:'Instrument Sans',mono:'JetBrains Mono'},base:{desktop:17,mobile:16},ratio:{desktop:1.25,mobile:1.2},snap:true,ligatures:false,
     colors:{bg:'#f6f5fb',card:'#ffffff',surface:'#f1eff7',border:'#e4e1ee',text:'#1b1530',muted:'#5d5873',accent:'#5b3df5',hero:'#2a1650',heroText:'#f4efff',heroAccent:'#ffc94d'},styles,space};
 }
@@ -682,6 +692,36 @@ function slider(val,min,max,step,set){
   n.addEventListener('input',()=>{if(n.value==='')return;r.value=n.value;fill();set(+n.value);update()});
   return h('div',{class:'slider'},r,n);
 }
+/* ---------- units (stored internally as px, × and em) ---------- */
+const UNITS={
+ size:{px:{lbl:'px',to:v=>v,from:v=>v,step:1,dp:0},rem:{lbl:'rem',to:v=>v/16,from:v=>v*16,step:0.0625,dp:4},pt:{lbl:'pt',to:v=>v*0.75,from:v=>v/0.75,step:0.5,dp:2}},
+ lh:{x:{lbl:'×',to:v=>v,from:v=>v,min:()=>0.8,max:()=>2.2,step:0.01,dp:2},
+     '%':{lbl:'%',to:v=>v*100,from:v=>v/100,min:()=>80,max:()=>220,step:1,dp:0},
+     px:{lbl:'px',to:(v,z)=>v*z,from:(v,z)=>v/z,min:z=>Math.floor(z*0.8),max:z=>Math.ceil(z*2.2),step:1,dp:1}},
+ ls:{em:{lbl:'em',to:v=>v,from:v=>v,min:()=>-0.08,max:()=>0.15,step:0.0025,dp:4},
+     '%':{lbl:'%',to:v=>v*100,from:v=>v/100,min:()=>-8,max:()=>15,step:0.25,dp:2},
+     px:{lbl:'px',to:(v,z)=>v*z,from:(v,z)=>v/z,min:z=>+(z*-0.08).toFixed(1),max:z=>+(z*0.15).toFixed(1),step:0.1,dp:2}},
+ space:{px:{lbl:'px',to:v=>v,from:v=>v,step:4,dp:0},rem:{lbl:'rem',to:v=>v/16,from:v=>v*16,step:0.25,dp:3}}
+};
+const UNIT_HELP={size:'px for screens, rem for code, pt for print and some design apps',lh:'× is CSS unitless, % is Figma, px is absolute',ls:'em is CSS, % is Figma (same number × 100), px is absolute',space:'px for design, rem for code'};
+const U=k=>UNITS[k][S.ui.units?.[k]]||Object.values(UNITS[k])[0];
+const rnd=(v,dp)=>+(+v).toFixed(dp);
+const uv=(k,v,z)=>rnd(U(k).to(v,z),U(k).dp);
+function unitPick(k){return h('select',{class:'unit',title:UNIT_HELP[k],attrs:{'aria-label':'Unit'},on:{change:e=>{S.ui.units[k]=e.target.value;render()}}},
+  ...Object.entries(UNITS[k]).map(([key,o])=>h('option',{value:key,text:o.lbl,selected:(S.ui.units?.[k]||Object.keys(UNITS[k])[0])===key})))}
+function unitSlider(k,val,set,zf){
+  const u=U(k),z=zf(),min=u.min(z),max=u.max(z);
+  const n=h('input',{type:'number',value:uv(k,val,z),step:u.step}),r=h('input',{type:'range',value:u.to(val,z),step:u.step,min,max});
+  const fill=()=>r.style.setProperty('--p',Math.max(0,Math.min(100,(r.value-min)/(max-min)*100))+'%');fill();
+  r.addEventListener('input',()=>{n.value=rnd(r.value,u.dp);fill();set(u.from(+r.value,zf()));update()});
+  n.addEventListener('input',()=>{if(n.value==='')return;r.value=n.value;fill();set(u.from(+n.value,zf()));update()});
+  return h('div',{class:'slider u'},r,n,unitPick(k));
+}
+function unitNum(k,val,set,o={}){
+  const u=U(k);
+  const n=h('input',{type:'number',value:val==null?'':uv(k,val),step:u.step,min:o.min??'',placeholder:o.ph??'',on:{input:e=>{const v=e.target.value;set(v===''?null:u.from(+v));update()}}});
+  return h('div',{class:'numu'},n,unitPick(k));
+}
 function select(opts,val,set){const s=h('select',{on:{change:e=>{set(e.target.value);update()}}});opts.forEach(([v,t])=>s.append(h('option',{value:v,text:t,selected:String(v)===String(val)})));return s}
 const sw=(label,val,set)=>h('label',{class:'switch'},h('span',{text:label}),h('input',{type:'checkbox',checked:val,attrs:{role:'switch'},on:{change:e=>{set(e.target.checked);update()}}}));
 function colorIn(key){
@@ -758,11 +798,14 @@ function viewScale(){
   const preview=h('div',{class:'scale-chips'});live.scaleChips=preview;
   return[
     card('Fonts','Type any Google Fonts family, or pick from the list.',null,f('Headings',fontIn('head')),f('Body & UI',fontIn('body')),f('Mono',fontIn('mono'))),
-    card('Body size','The root of the system. Pick the one that reads best.',DEV(),sizes,h('div',{style:'height:12px'}),f('Custom',num(S.base[m],v=>{if(v)S.base[m]=v},{min:10,max:28,step:.5}),'Most long-read blogs use 16–18px.')),
+    card('Body size','The root of the system. Pick the one that reads best.',DEV(),sizes,h('div',{style:'height:12px'}),f('Custom',unitNum('size',S.base[m],v=>{if(v)S.base[m]=v}),'Most long-read blogs use 16–18px (1–1.125rem).')),
     card('Scale ratio','Each level is the one below it × this number.',DEV(),
       f('Preset',select([...RATIOS.map(([v,t])=>[v,`${v} — ${t}`]),['c','Custom']],isPreset?S.ratio[m]:'c',v=>{if(v!=='c'){S.ratio[m]=+v;render()}})),
       f('Custom',num(S.ratio[m],v=>{if(v)S.ratio[m]=v},{min:1,max:2,step:.001}),'1.2 is calm and technical. 1.25 gives clearer steps.'),
       h('div',{style:'height:4px'}),preview),
+    card('Units','How values are shown and typed. Exports include the common units.',null,
+      h('div',{class:'unit-row'},...[['size','Font size'],['lh','Line height'],['ls','Tracking'],['space','Spacing']].map(([k,t])=>h('div',{},h('label',{text:t}),unitPick(k)))),
+      h('div',{class:'hint',style:'margin-top:8px',text:'Figma uses px and % · CSS uses rem, unitless and em.'})),
     card('Options',null,null,sw('Snap line heights to 4px grid',S.snap,v=>S.snap=v),sw('Code ligatures',S.ligatures,v=>S.ligatures=v))
   ];
 }
@@ -786,14 +829,14 @@ function viewStyle(id){
       f('Width',slider(st.wdth,75,125,1,v=>st.wdth=v),'Only for fonts with a width axis (Instrument Sans: 75–100).'))];
   if(id==='inline'){
     out.push(card('Size',null,null,f('Size',slider(st.em,0.7,1.1,0.01,v=>st.em=v),'In em, relative to the surrounding text.')));
-    out.push(card('Spacing',null,null,f('Tracking',slider(st.ls,-0.08,0.15,0.0025,v=>st.ls=v),'In em.')));
+    out.push(card('Spacing',null,null,f('Tracking',unitSlider('ls',st.ls,v=>st.ls=v,()=>comp('body').size),'Letter spacing.')));
   }else{
     out.push(card('Size',null,DEV(),
       f('Scale step',num(st.step,v=>{if(v!=null)st.step=v},{step:.25,min:-4,max:8}),'0 = body size. Each +1 multiplies by the ratio.'),
-      f('Fixed size',num(st.override[m],v=>st.override[m]=v,{min:8,max:120,ph:'Auto'}),'Leave empty to follow the scale.')));
+      f('Fixed size',unitNum('size',st.override[m],v=>st.override[m]=v==null?null:Math.round(v*100)/100,{ph:'Auto'}),'Leave empty to follow the scale.')));
     out.push(card('Spacing',null,null,
-      f('Line height',slider(st.lh,0.8,2.2,0.01,v=>st.lh=v),live.lhHint),
-      f('Tracking',slider(st.ls,-0.08,0.15,0.0025,v=>st.ls=v),live.lsHint)));
+      f('Line height',unitSlider('lh',st.lh,v=>st.lh=v,()=>comp(id).size),live.lhHint),
+      f('Tracking',unitSlider('ls',st.ls,v=>st.ls=v,()=>comp(id).size),live.lsHint)));
   }
   out.push(card('Appearance',null,null,f('Colour',select([['text','Text'],['muted','Muted'],['accent','Accent']],st.color,v=>st.color=v)),sw('UPPERCASE',st.upper,v=>st.upper=v)));
   return out;
@@ -802,7 +845,7 @@ function viewSpacing(){
   const m=S.mode;head('Spacing','Values on a 4px grid · '+DEV());
   live.cplTile=h('div',{class:'tiles',style:'grid-template-columns:1fr 1fr;margin:0'});
   return[card('Reading width',null,DEV(),live.cplTile),
-    ...SPACE_DEFS.map(([g,desc,items])=>card(g,desc,DEV(),...items.map(([k,t])=>f(t,num(S.space[m][k],v=>{if(v!=null)S.space[m][k]=v},{step:4,min:0}))))),
+    ...SPACE_DEFS.map(([g,desc,items])=>card(g,desc,DEV(),...items.map(([k,t])=>f(t,unitNum('space',S.space[m][k],v=>{if(v!=null)S.space[m][k]=Math.round(v)},{min:0}))))),
     card('Spacing scale','Stick to these values.',null,h('div',{class:'scale-chips'},...[4,8,12,16,24,32,48,64,96,128].map(v=>h('span',{text:v}))))];
 }
 function viewColours(){head('Colours','Preview colours, also exported as tokens');return COLOR_DEFS.map(([g,desc,items])=>card(g,desc,null,...items.map(([k,t])=>f(t,colorIn(k)))))}
@@ -830,7 +873,7 @@ function exportTable(){
   STYLE_DEFS.forEach(d=>{const st=ST(d.id),fn=S.fonts[st.fam],nm=`${d.g}/${d.name}`;
     if(d.id==='inline'){t+=`| ${nm} | ${fn} | ${st.em}em | inherit | ${fmt(st.ls)}em | ${st.weight} | – | ${d.use} |\n`;return}
     const a=comp(d.id,'desktop'),b=comp(d.id,'mobile');
-    t+=`| ${nm} | ${fn} | ${a.size} / ${b.size}px | ${a.lh} / ${b.lh}px (×${fmt(st.lh)}) | ${fmt(st.ls)}em | ${st.weight} | ${st.upper?'UPPER':'–'} | ${d.use} |\n`});
+    t+=`| ${nm} | ${fn} | ${a.size} / ${b.size}px (${rnd(a.size/16,3)} / ${rnd(b.size/16,3)}rem) | ${a.lh} / ${b.lh}px (×${fmt(st.lh)} · ${rnd(st.lh*100,0)}%) | ${fmt(st.ls)}em · ${rnd(st.ls*100,2)}% · ${rnd(st.ls*a.size,2)}px | ${st.weight} | ${st.upper?'UPPER':'–'} | ${d.use} |\n`});
   t+=`\nScale: ${S.base.desktop}px × ${S.ratio.desktop} (desktop) · ${S.base.mobile}px × ${S.ratio.mobile} (mobile)\n\n| Spacing | Desktop | Mobile |\n|---|---|---|\n`;
   SPACE_FLAT.forEach(([k,n])=>t+=`| ${n} | ${S.space.desktop[k]} | ${S.space.mobile[k]} |\n`);
   t+='\n| Colour | Value |\n|---|---|\n';Object.entries(S.colors).forEach(([k,v])=>t+=`| ${k} | ${v} |\n`);
@@ -879,7 +922,7 @@ function renderMenu(){
     h('div',{class:'menu-sep'}),
     item('Focus mode',!!u.focus,'F',()=>setUI('focus',!u.focus)),
     h('div',{class:'menu-sep'}),
-    h('button',{class:'menu-item',on:{click:()=>{S.ui={side:true,insp:true,checks:true,focus:false,theme:S.ui.theme||'system',min:{}};render()}}},h('span',{class:'ck'}),h('span',{text:'Reset layout'})));
+    h('button',{class:'menu-item',on:{click:()=>{S.ui={side:true,insp:true,checks:true,focus:false,theme:S.ui.theme||'system',min:{},units:S.ui.units||{size:'px',lh:'x',ls:'em',space:'px'}};render()}}},h('span',{class:'ck'}),h('span',{text:'Reset layout'})));
 }
 function render(){
   live={};buildNav();
@@ -905,12 +948,12 @@ function update(){
   if(live.scaleChips){const m=S.mode;live.scaleChips.innerHTML=[-1,0,1,2,3,4,5].map(s=>`<span>${Math.round(S.base[m]*Math.pow(S.ratio[m],s))}</span>`).join('')}
   if(live.tiles){const id=S.sel,st=ST(id);
     if(id==='inline')live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${st.em}em</b></div><div class="tile"><small>Weight</small><b>${st.weight}</b></div><div class="tile"><small>Tracking</small><b>${fmt(st.ls)}</b></div>`;
-    else{const c=comp(id);live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${c.size}px</b></div><div class="tile"><small>Line height</small><b>${c.lh}px</b></div><div class="tile"><small>Tracking</small><b>${fmt(st.ls)}em</b></div>`}
+    else{const c=comp(id);live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${uv('size',c.size)}${U('size').lbl}</b></div><div class="tile"><small>Line height</small><b>${c.lh}px</b></div><div class="tile"><small>Tracking</small><b>${uv('ls',st.ls,c.size)}${U('ls').lbl}</b></div>`}
     live.msgs.innerHTML=W[id].length?W[id].map(x=>`<div class="msg warn">${x}</div>`).join(''):'<div class="msg ok">Follows the type rules.</div>';
     if(id!=='inline'){const r=rec(id);
       const inL=st.lh>=r.lh[0]&&st.lh<=r.lh[1],inT=st.ls>=r.ls[0]-1e-9&&st.ls<=r.ls[1]+1e-9;
-      live.lhHint.className='hint '+(inL?'good':'bad');live.lhHint.textContent=`× size. Suggested ${r.lh[0]}–${r.lh[1]} for ${r.size}px.`;
-      live.lsHint.className='hint '+(inT?'good':'bad');live.lsHint.textContent=`In em. Suggested ${r.ls[0]} to ${r.ls[1]}.`}}
+      live.lhHint.className='hint '+(inL?'good':'bad');live.lhHint.textContent=`Suggested ${uv('lh',r.lh[0],r.size)}–${uv('lh',r.lh[1],r.size)} ${U('lh').lbl} for ${r.size}px text.`;
+      live.lsHint.className='hint '+(inT?'good':'bad');live.lsHint.textContent=`Suggested ${uv('ls',r.ls[0],r.size)} to ${uv('ls',r.ls[1],r.size)} ${U('ls').lbl}.`}}
   const c=cpl(),[ca,cz]=CPL(),bad=c<ca||c>cz,b=comp('body');
   if(live.cplTile)live.cplTile.innerHTML=`<div class="tile"><small>Characters per line</small><b style="color:${bad?'var(--warn)':'var(--ok)'}">${c}</b></div><div class="tile"><small>Target · ${DEV()}</small><b>${ca}–${cz}</b></div>`;
   const stt=document.getElementById('status');stt.className='status '+S.mode;
