@@ -25,6 +25,9 @@ Most type-scale tools only give you font sizes. A usable type system also needs 
 - **Click any text** in the preview to edit the style it uses
 - **Export**: Markdown spec table, CSS custom properties + classes, or JSON
 - **Share link**: one URL that opens your exact settings
+- **Flexible workspace**: collapse the sidebar to an icon rail, close the settings panel, minimise any card, or switch to focus mode
+- **Warm light and dark themes** (or follow your system) designed for long sessions
+- **Keyboard shortcuts**: `[` sidebar · `]` settings panel · `F` focus mode · `T` theme · `Esc` exit
 - **Auto-saves** in your browser. No account, no backend, no tracking.
 
 ## How to use
