@@ -905,11 +905,11 @@ function viewExport(){
    Exports
    ========================================================= */
 function exportTable(){
-  let t='| Style | Font | Size D / M | Line height D / M | Tracking | Weight | Case | Used for |\n|---|---|---|---|---|---|---|---|\n';
+  let t='| Style | Font | Size D / M | Line height D / M | Tracking % | Weight | Case | Used for |\n|---|---|---|---|---|---|---|---|\n';
   STYLE_DEFS.forEach(d=>{const st=ST(d.id),fn=S.fonts[st.fam],nm=`${d.g}/${d.name}`;
     if(d.id==='inline'){t+=`| ${nm} | ${fn} | ${st.em}em | inherit | ${fmt(st.ls)}em | ${st.weight} | – | ${d.use} |\n`;return}
     const a=comp(d.id,'desktop'),b=comp(d.id,'mobile');
-    t+=`| ${nm} | ${fn} | ${a.size} / ${b.size}px (${rnd(a.size/16,3)} / ${rnd(b.size/16,3)}rem) | ${a.lh} / ${b.lh}px (×${fmt(st.lh)} · ${rnd(st.lh*100,0)}%) | ${fmt(st.ls)}em · ${rnd(st.ls*100,2)}% · ${rnd(st.ls*a.size,2)}px | ${st.weight} | ${st.upper?'UPPER':'–'} | ${d.use} |\n`});
+    t+=`| ${nm} | ${fn} | ${a.size} / ${b.size}px (${rnd(a.size/16,3)} / ${rnd(b.size/16,3)}rem) | ${a.lh} / ${b.lh}px (×${fmt(st.lh)} · ${rnd(st.lh*100,0)}%) | ${rnd(st.ls*100,2)}% (${fmt(st.ls)}em · ${rnd(st.ls*a.size,2)}px) | ${st.weight} | ${st.upper?'UPPER':'–'} | ${d.use} |\n`});
   t+=`\nScale: ${S.base.desktop}px × ${S.ratio.desktop} (desktop) · ${S.base.mobile}px × ${S.ratio.mobile} (mobile)\n\n| Spacing | Desktop | Mobile |\n|---|---|---|\n`;
   SPACE_FLAT.forEach(([k,n])=>t+=`| ${n} | ${S.space.desktop[k]} | ${S.space.mobile[k]} |\n`);
   t+='\n| Colour | Value |\n|---|---|\n';Object.entries(S.colors).forEach(([k,v])=>t+=`| ${k} | ${v} |\n`);
