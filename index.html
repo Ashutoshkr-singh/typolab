@@ -138,7 +138,9 @@ textarea{display:block;width:100%;min-height:220px;padding:12px;font:12px/20px v
 /* ---------- column 3: preview ---------- */
 .prev{display:flex;flex-direction:column;min-width:0;min-height:0}
 .prev-head{flex:none;height:64px;padding:0 24px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);background:var(--panel)}
-.crumb{display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;color:var(--muted);min-width:0;white-space:nowrap}
+.crumb{display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;color:var(--muted);min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}
+.prev-head>.seg,.prev-head>.btn{flex:none}
+@media (max-width:1400px){.crumb{display:none}}
 .crumb b{color:var(--fg);font-weight:500}
 .prev-head .grow{flex:1}
 .prev-body{flex:1;overflow:auto;padding:16px 24px 48px}
