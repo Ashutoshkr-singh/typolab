@@ -556,8 +556,8 @@ function defaults(){
   const styles={};
   STYLE_DEFS.forEach(d=>styles[d.id]={fam:d.fam,step:d.step??0,override:{desktop:d.fixed??null,mobile:d.fixed??null},weight:d.weight,lh:d.lh,ls:d.ls,wdth:100,upper:!!d.upper,color:d.color||'text',em:d.em??0.9});
   const space={desktop:{},mobile:{}};SPACE_FLAT.forEach(([k,,dv,mv])=>{space.desktop[k]=dv;space.mobile[k]=mv});
-  return{v:1,mode:'desktop',page:'home',section:'scale',sel:null,ui:{side:true,insp:true,checks:true,focus:false,theme:'system',min:{},units:{size:'px',lh:'x',ls:'em',space:'px'}},
-    fonts:{head:'Instrument Sans',body:'Instrument Sans',mono:'JetBrains Mono'},base:{desktop:17,mobile:16},ratio:{desktop:1.25,mobile:1.2},snap:true,ligatures:false,
+  return{v:2,mode:'desktop',page:'home',section:'scale',sel:null,ui:{side:true,insp:true,checks:true,focus:false,theme:'system',min:{},units:{size:'px',lh:'x',ls:'em',space:'px'}},
+    fonts:{head:'Instrument Sans',body:'Instrument Sans',mono:'JetBrains Mono'},base:{desktop:17,mobile:16},ratio:{desktop:1.25,mobile:1.2},snap:false,round:false,ligatures:false,
     colors:{bg:'#f6f5fb',card:'#ffffff',surface:'#f1eff7',border:'#e4e1ee',text:'#1b1530',muted:'#5d5873',accent:'#5b3df5',hero:'#2a1650',heroText:'#f4efff',heroAccent:'#ffc94d'},styles,space};
 }
 function merge(a,b){for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);else a[k]=b[k]}return a}
@@ -565,7 +565,7 @@ let S=defaults();
 (function boot(){
   const m=location.hash.match(/s=([^&]+)/);
   if(m){try{S=merge(defaults(),JSON.parse(decodeURIComponent(escape(atob(m[1])))));history.replaceState(null,'',location.pathname+location.search);return}catch(e){}}
-  try{const raw=localStorage.getItem(KEY);if(raw)S=merge(defaults(),JSON.parse(raw))}catch(e){}
+  try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);S=merge(defaults(),o);if(!o.v||o.v<2){S.snap=false;S.round=false;S.v=2}}}catch(e){}
 })();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -589,8 +589,9 @@ const stack=k=>`"${S.fonts[k]}", ${k==='mono'?'ui-monospace, Consolas, monospace
 const fmt=n=>+(+n).toFixed(4);
 function comp(id,mode=S.mode){
   if(id==='inline')return{size:null,lh:null};const st=ST(id),o=st.override[mode];
-  const size=(o&&o>0)?+o:Math.round(S.base[mode]*Math.pow(S.ratio[mode],st.step));
-  let lh=size*st.lh;lh=S.snap?Math.max(4,Math.round(lh/4)*4):Math.round(lh*10)/10;return{size,lh};
+  const raw=S.base[mode]*Math.pow(S.ratio[mode],st.step);
+  const size=(o&&o>0)?+o:(S.round?Math.round(raw):Math.round(raw*100)/100);
+  let lh=size*st.lh;lh=S.snap?Math.max(4,Math.round(lh/4)*4):Math.round(lh*100)/100;return{size,lh};
 }
 function rec(id){
   const st=ST(id),d=DEF[id],{size}=comp(id);let lh,ls;
@@ -694,7 +695,7 @@ function slider(val,min,max,step,set){
 }
 /* ---------- units (stored internally as px, × and em) ---------- */
 const UNITS={
- size:{px:{lbl:'px',to:v=>v,from:v=>v,step:1,dp:0},rem:{lbl:'rem',to:v=>v/16,from:v=>v*16,step:0.0625,dp:4},pt:{lbl:'pt',to:v=>v*0.75,from:v=>v/0.75,step:0.5,dp:2}},
+ size:{px:{lbl:'px',to:v=>v,from:v=>v,step:0.5,dp:2},rem:{lbl:'rem',to:v=>v/16,from:v=>v*16,step:0.0625,dp:4},pt:{lbl:'pt',to:v=>v*0.75,from:v=>v/0.75,step:0.5,dp:2}},
  lh:{x:{lbl:'×',to:v=>v,from:v=>v,min:()=>0.8,max:()=>2.2,step:0.01,dp:2},
      '%':{lbl:'%',to:v=>v*100,from:v=>v/100,min:()=>80,max:()=>220,step:1,dp:0},
      px:{lbl:'px',to:(v,z)=>v*z,from:(v,z)=>v/z,min:z=>Math.floor(z*0.8),max:z=>Math.ceil(z*2.2),step:1,dp:1}},
@@ -806,7 +807,7 @@ function viewScale(){
     card('Units','How values are shown and typed. Exports include the common units.',null,
       h('div',{class:'unit-row'},...[['size','Font size'],['lh','Line height'],['ls','Tracking'],['space','Spacing']].map(([k,t])=>h('div',{},h('label',{text:t}),unitPick(k)))),
       h('div',{class:'hint',style:'margin-top:8px',text:'Figma uses px and % · CSS uses rem, unitless and em.'})),
-    card('Options',null,null,sw('Snap line heights to 4px grid',S.snap,v=>S.snap=v),sw('Code ligatures',S.ligatures,v=>S.ligatures=v))
+    card('Options','Rounding makes the preview move in steps. Keep it off while exploring, turn it on to finalise.',null,sw('Round sizes to whole pixels',S.round,v=>S.round=v),sw('Snap line heights to 4px grid',S.snap,v=>S.snap=v),sw('Code ligatures',S.ligatures,v=>S.ligatures=v))
   ];
 }
 function viewStyles(){
@@ -825,7 +826,7 @@ function viewStyle(id){
   const out=[card('Overview',null,DEV(),live.tiles,h('div',{class:'used',html:`<b>Used for:</b> ${d.use}`}),live.msgs),
     card('Font',null,null,
       f('Family',select([['head','Headings font'],['body','Body & UI font'],['mono','Mono font']],st.fam,v=>st.fam=v)),
-      f('Weight',select([300,400,500,600,700,800].map(v=>[v,v]),st.weight,v=>st.weight=+v)),
+      f('Weight',select([300,400,500,600,700,800].map(v=>[v,v]),st.weight,v=>st.weight=+v),'Weights the font does not include look the same (Instrument Sans: 400–700).'),
       f('Width',slider(st.wdth,75,125,1,v=>st.wdth=v),'Only for fonts with a width axis (Instrument Sans: 75–100).'))];
   if(id==='inline'){
     out.push(card('Size',null,null,f('Size',slider(st.em,0.7,1.1,0.01,v=>st.em=v),'In em, relative to the surrounding text.')));
@@ -945,14 +946,14 @@ function update(){
   if(live.railDot)live.railDot.classList.toggle('off',!total);
   if(live.count){live.count.textContent=total||'✓';live.count.classList.toggle('zero',!total);live.count.title=total?total+' rule warnings':'All rules OK'}
   if(live.rows)for(const id in live.rows){live.rows[id].mt.textContent=meta(id);live.rows[id].dot.classList.toggle('off',!W[id].length)}
-  if(live.scaleChips){const m=S.mode;live.scaleChips.innerHTML=[-1,0,1,2,3,4,5].map(s=>`<span>${Math.round(S.base[m]*Math.pow(S.ratio[m],s))}</span>`).join('')}
+  if(live.scaleChips){const m=S.mode;live.scaleChips.innerHTML=[-1,0,1,2,3,4,5].map(s=>{const v=S.base[m]*Math.pow(S.ratio[m],s);return`<span>${S.round?Math.round(v):rnd(v,1)}</span>`}).join('')}
   if(live.tiles){const id=S.sel,st=ST(id);
     if(id==='inline')live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${st.em}em</b></div><div class="tile"><small>Weight</small><b>${st.weight}</b></div><div class="tile"><small>Tracking</small><b>${fmt(st.ls)}</b></div>`;
     else{const c=comp(id);live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${uv('size',c.size)}${U('size').lbl}</b></div><div class="tile"><small>Line height</small><b>${c.lh}px</b></div><div class="tile"><small>Tracking</small><b>${uv('ls',st.ls,c.size)}${U('ls').lbl}</b></div>`}
     live.msgs.innerHTML=W[id].length?W[id].map(x=>`<div class="msg warn">${x}</div>`).join(''):'<div class="msg ok">Follows the type rules.</div>';
     if(id!=='inline'){const r=rec(id);
       const inL=st.lh>=r.lh[0]&&st.lh<=r.lh[1],inT=st.ls>=r.ls[0]-1e-9&&st.ls<=r.ls[1]+1e-9;
-      live.lhHint.className='hint '+(inL?'good':'bad');live.lhHint.textContent=`Suggested ${uv('lh',r.lh[0],r.size)}–${uv('lh',r.lh[1],r.size)} ${U('lh').lbl} for ${r.size}px text.`;
+      live.lhHint.className='hint '+(inL?'good':'bad');live.lhHint.textContent=`Suggested ${uv('lh',r.lh[0],r.size)}–${uv('lh',r.lh[1],r.size)} ${U('lh').lbl} for ${r.size}px text.`+(S.snap?' 4px snapping is on, so the preview moves in 4px steps.':'');
       live.lsHint.className='hint '+(inT?'good':'bad');live.lsHint.textContent=`Suggested ${uv('ls',r.ls[0],r.size)} to ${uv('ls',r.ls[1],r.size)} ${U('ls').lbl}.`}}
   const c=cpl(),[ca,cz]=CPL(),bad=c<ca||c>cz,b=comp('body');
   if(live.cplTile)live.cplTile.innerHTML=`<div class="tile"><small>Characters per line</small><b style="color:${bad?'var(--warn)':'var(--ok)'}">${c}</b></div><div class="tile"><small>Target · ${DEV()}</small><b>${ca}–${cz}</b></div>`;
