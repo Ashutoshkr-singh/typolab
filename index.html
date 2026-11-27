@@ -987,8 +987,8 @@ function update(){
     const rows=STYLE_DEFS.filter(d=>d.id!=='inline').map(d=>{const c=comp(d.id),r=compRaw(d.id),st=ST(d.id);
       const sz=Math.abs(r.size-c.size)>0.004?`<s>${rnd(r.size,2)}</s><span class="ch">${c.size}</span>`:`${c.size}`;
       const lh=Math.abs(r.lh-c.lh)>0.004?`<s>${rnd(r.lh,2)}</s><span class="ch">${c.lh}</span>`:`${c.lh}`;
-      return `<tr data-id="${d.id}"><td>${d.name}</td><td>${sz}</td><td>${lh}<span class="sub">×${rnd(c.lh/c.size,3)} · ${rnd(c.lh/c.size*100,1)}%</span></td><td>${rnd(st.ls,4)}em<span class="sub">${rnd(st.ls*c.size,2)}px</span></td></tr>`}).join('');
-    live.vt.innerHTML=`<table class="vt"><thead><tr><th>Style</th><th>Size px</th><th>Line height px</th><th>Tracking</th></tr></thead><tbody>${rows}</tbody></table>`;
+      return `<tr data-id="${d.id}"><td>${d.name}</td><td>${sz}</td><td>${lh}<span class="sub">×${rnd(c.lh/c.size,3)} · ${rnd(c.lh/c.size*100,1)}%</span></td><td>${rnd(st.ls*100,2)}%<span class="sub">${rnd(st.ls,4)}em · ${rnd(st.ls*c.size,2)}px</span></td></tr>`}).join('');
+    live.vt.innerHTML=`<table class="vt"><thead><tr><th>Style</th><th>Size px</th><th>Line height px</th><th>Tracking %</th></tr></thead><tbody>${rows}</tbody></table>`;
     live.vt.querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>{S.sel=tr.dataset.id;render()});
   }
   if(live.tiles){const id=S.sel,st=ST(id);
@@ -1009,13 +1009,13 @@ function update(){
 /* =========================================================
    Events
    ========================================================= */
-document.getElementById('workSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const fin=b.dataset.w==='final';S.round=fin;S.snap=fin;render()});
+document.getElementById('workSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const fin=b.dataset.w==='final';S.round=fin;S.snap=fin;if(fin)S.ui.units.ls='%';render()});
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mode=b.dataset.m;render()}});
 document.getElementById('pageSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.page=b.dataset.p;render()}});
 document.getElementById('exportBtn').addEventListener('click',()=>{S.section='export';render()});
 const pvEl=document.getElementById('pv');
 pvEl.addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(!t)return;e.preventDefault();S.section='styles';S.sel=t.dataset.s;render();document.getElementById('inspBody').scrollTop=0});
-pvEl.addEventListener('mouseover',e=>{const t=e.target.closest('[data-s]');if(!t)return;const d=DEF[t.dataset.s];if(d.id==='inline'){t.title=`${d.g} / ${d.name} · ${ST('inline').em}em — click to edit`;return}const c=comp(d.id);t.title=`${d.g} / ${d.name} · ${c.size}px / ${c.lh}px · ${rnd(ST(d.id).ls,4)}em — click to edit`});
+pvEl.addEventListener('mouseover',e=>{const t=e.target.closest('[data-s]');if(!t)return;const d=DEF[t.dataset.s];if(d.id==='inline'){t.title=`${d.g} / ${d.name} · ${ST('inline').em}em — click to edit`;return}const c=comp(d.id);t.title=`${d.g} / ${d.name} · ${c.size}px / ${c.lh}px · ${rnd(ST(d.id).ls*100,2)}% tracking — click to edit`});
 document.getElementById('tSide').addEventListener('click',()=>setUI('side',!(S.ui.side&&!S.ui.focus)));
 document.getElementById('tInsp').addEventListener('click',()=>setUI('insp',!(S.ui.insp&&!S.ui.focus)));
 document.getElementById('tFocus').addEventListener('click',()=>setUI('focus',!S.ui.focus));
