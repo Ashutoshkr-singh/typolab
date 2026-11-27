@@ -20,6 +20,7 @@ Most type-scale tools only give you font sizes. A usable type system also needs 
 - **Per-style controls**: font, weight, width axis, scale step or fixed size, line height, letter spacing, colour, uppercase
 - **Live preview**: a blog homepage (hero, post cards, archive, newsletter) and a full article page
 - **Desktop and mobile** values kept separately, with a 390px mobile preview
+- **Values in use**: a live table of every size and line height, showing calculated vs rounded values in Finalise mode
 - **Rule checks**: line height and tracking ranges per style, heading levels that are too close, characters per line, 4px line-height grid
 - **Spacing and colour tokens** for the whole page
 - **Click any text** in the preview to edit the style it uses
@@ -44,7 +45,7 @@ Most type-scale tools only give you font sizes. A usable type system also needs 
 | Rule | Guideline |
 |---|---|
 | Body size | 16–18px for long-form reading |
-| Line height, headings | about 1.2–1.45 small, 1.1–1.35 medium, 0.95–1.2 above 36px |
+| Line height, headings | about 1.2–1.45 up to 24px, 1.1–1.35 up to 32px, 0.95–1.2 above |
 | Line height, body and UI | about 1.45–1.75 (1.35–1.6 below 16px) |
 | Letter spacing | negative for large headings, 0 for body, +0.03 to +0.1em for uppercase labels |
 | Hierarchy | each heading level at least 10% larger than the next |

@@ -368,6 +368,19 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 select.unit{padding:0 22px 0 8px;font:500 12px/1 var(--mono);color:var(--fg-2);background-color:var(--hover);background-position:right 6px center}
 .unit-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .unit-row label{display:block;font-size:11px;line-height:16px;color:var(--muted);margin-bottom:4px}
+
+/* values table */
+.vt{width:100%;border-collapse:collapse;font-size:12px;line-height:16px}
+.vt th{font-weight:500;color:var(--faint);text-align:left;padding:0 6px 8px 0;white-space:nowrap}
+.vt td{padding:8px 6px 8px 0;border-top:1px solid var(--line-2);font-family:var(--mono);white-space:nowrap;vertical-align:top}
+.vt td:first-child{font-family:var(--ui);font-weight:500;color:var(--fg)}
+.vt tr{cursor:pointer}.vt tbody tr:hover td{background:var(--hover)}
+.vt s{color:var(--faint);text-decoration:line-through;margin-right:4px}
+.vt .ch{color:var(--accent);font-weight:600}
+.vt .sub{display:block;color:var(--faint);font-size:11px}
+.tile .was{display:block;font:11px/16px var(--mono);color:var(--faint);margin-top:2px}
+.how{margin:0;padding-left:16px;font-size:12px;line-height:18px;color:var(--fg-2)}
+.how li{margin-bottom:6px}.how b{font-weight:600;color:var(--fg)}
 </style>
 <style id="gen"></style>
 </head>
@@ -593,6 +606,11 @@ document.getElementById('fontlist').innerHTML=FONTS.map(f=>`<option value="${f}"
 const ST=id=>S.styles[id],DEF=Object.fromEntries(STYLE_DEFS.map(d=>[d.id,d]));
 const stack=k=>`"${S.fonts[k]}", ${k==='mono'?'ui-monospace, Consolas, monospace':'system-ui, sans-serif'}`;
 const fmt=n=>+(+n).toFixed(4);
+function compRaw(id,mode=S.mode){
+  if(id==='inline')return{size:null,lh:null};const st=ST(id),o=st.override[mode];
+  const size=(o&&o>0)?+o:S.base[mode]*Math.pow(S.ratio[mode],st.step);return{size,lh:size*st.lh};
+}
+const effLh=id=>{const c=comp(id);return c.lh/c.size};
 function comp(id,mode=S.mode){
   if(id==='inline')return{size:null,lh:null};const st=ST(id),o=st.override[mode];
   const raw=S.base[mode]*Math.pow(S.ratio[mode],st.step);
@@ -601,7 +619,7 @@ function comp(id,mode=S.mode){
 }
 function rec(id){
   const st=ST(id),d=DEF[id],{size}=comp(id);let lh,ls;
-  if(d.g==='Headings'){lh=size>36?[0.95,1.2]:size>24?[1.1,1.35]:[1.2,1.45];ls=size>=40?[-0.03,-0.01]:size>=24?[-0.03,0]:[-0.02,0.005]}
+  if(d.g==='Headings'){lh=size>32?[0.95,1.2]:size>24?[1.1,1.35]:[1.2,1.45];ls=size>=40?[-0.03,-0.01]:size>=24?[-0.03,0]:[-0.02,0.005]}
   else if(st.upper){lh=[1.2,1.6];ls=[0.03,0.1]}
   else if(d.g==='Mono'){lh=[1.4,1.7];ls=[-0.015,0.015]}
   else{lh=size<16?[1.35,1.6]:[1.45,1.75];ls=[-0.015,0.015]}
@@ -620,8 +638,8 @@ const ORDER=['display','h1','h2','h3','h4','body'];
 function warns(id){
   const st=ST(id),w=[];if(id==='inline')return w;
   const r=rec(id),size=r.size;
-  if(st.lh<r.lh[0])w.push(`Line height ${fmt(st.lh)} is tight for ${size}px text.`);
-  if(st.lh>r.lh[1])w.push(`Line height ${fmt(st.lh)} is loose for ${size}px text.`);
+  const L=effLh(id);if(L<r.lh[0]-1e-9)w.push(`Line height ${rnd(L,2)} is tight for ${size}px text${S.snap?' after 4px snapping':''}.`);
+  if(L>r.lh[1]+1e-9)w.push(`Line height ${rnd(L,2)} is loose for ${size}px text${S.snap?' after 4px snapping':''}.`);
   if(st.ls<r.ls[0]-1e-9||st.ls>r.ls[1]+1e-9)w.push(`Tracking ${fmt(st.ls)}em is outside the suggested ${r.ls[0]} to ${r.ls[1]}em for this style.`);
   if(st.weight>600)w.push(`Weight ${st.weight} is above the suggested 600 maximum.`);
   const i=ORDER.indexOf(id);
@@ -819,11 +837,22 @@ function viewScale(){
 function viewStyles(){
   if(S.sel)return viewStyle(S.sel);
   head('Text styles','Click a style, or any text in the preview');
-  live.rows={};
-  return GROUPS.map(g=>{const list=h('div',{class:'slist'});
+  live.rows={};live.vt=h('div',{style:'overflow-x:auto'});
+  const fin=S.round||S.snap;
+  const vals=card('Values in use',fin?'Finalise: crossed-out = calculated, bold = what is used after rounding.':'Explore: exact calculated values. Switch to Finalise to see rounded ones.',S.mode==='desktop'?'Desktop':'Mobile',live.vt);
+  const how=card('How suggestions work','Ranges are widely used conventions, picked by role and size.',null,h('ul',{class:'how',html:
+   '<li><b>Sizes</b>: body size × ratio<sup>step</sup>. Step 0 = body, each step up multiplies by the ratio.</li>'+
+   '<li><b>Line height, body &amp; UI</b>: 1.45–1.75 (1.35–1.6 below 16px). Long lines need room so the eye finds the next one; WCAG text spacing uses 1.5.</li>'+
+   '<li><b>Line height, headings</b>: 1.2–1.45 up to 24px, 1.1–1.35 up to 32px, 0.95–1.2 above. Few lines, so tighter keeps them together.</li>'+
+   '<li><b>Line height, code</b>: 1.4–1.7. <b>Uppercase labels</b>: 1.2–1.6.</li>'+
+   '<li><b>Tracking</b>: −0.03 to −0.01em at 40px+, −0.03 to 0 for 24–39px, about 0 for body and UI, +0.03 to +0.1em for UPPERCASE.</li>'+
+   '<li><b>Hierarchy</b>: each heading at least 10% larger than the next level.</li>'+
+   '<li><b>Line length</b>: 60–75 characters on desktop, 35–55 on mobile.</li>'+
+   '<li><b>Finalise</b>: sizes round to the nearest whole pixel, line heights to the nearest multiple of 4px. Checks then use the rounded values.</li>'}));
+  return [vals,...GROUPS.map(g=>{const list=h('div',{class:'slist'});
     STYLE_DEFS.filter(d=>d.g===g).forEach(d=>{const dot=h('span',{class:'dot'}),mt=h('span',{class:'mt'});live.rows[d.id]={dot,mt};
       list.append(h('button',{class:'srow',on:{click:()=>{S.sel=d.id;render()}}},dot,h('span',{class:'nm',text:d.name}),mt))});
-    return card(g,null,null,list)});
+    return card(g,null,null,list)}),how];
 }
 function viewStyle(id){
   const d=DEF[id],st=ST(id),m=S.mode;
@@ -954,12 +983,20 @@ function update(){
   if(live.count){live.count.textContent=total||'✓';live.count.classList.toggle('zero',!total);live.count.title=total?total+' rule warnings':'All rules OK'}
   if(live.rows)for(const id in live.rows){live.rows[id].mt.textContent=meta(id);live.rows[id].dot.classList.toggle('off',!W[id].length)}
   if(live.scaleChips){const m=S.mode;live.scaleChips.innerHTML=[-1,0,1,2,3,4,5].map(s=>{const v=S.base[m]*Math.pow(S.ratio[m],s);return`<span>${S.round?Math.round(v):rnd(v,1)}</span>`}).join('')}
+  if(live.vt){
+    const rows=STYLE_DEFS.filter(d=>d.id!=='inline').map(d=>{const c=comp(d.id),r=compRaw(d.id),st=ST(d.id);
+      const sz=Math.abs(r.size-c.size)>0.004?`<s>${rnd(r.size,2)}</s><span class="ch">${c.size}</span>`:`${c.size}`;
+      const lh=Math.abs(r.lh-c.lh)>0.004?`<s>${rnd(r.lh,2)}</s><span class="ch">${c.lh}</span>`:`${c.lh}`;
+      return `<tr data-id="${d.id}"><td>${d.name}</td><td>${sz}</td><td>${lh}<span class="sub">×${rnd(c.lh/c.size,3)} · ${rnd(c.lh/c.size*100,1)}%</span></td><td>${rnd(st.ls,4)}em<span class="sub">${rnd(st.ls*c.size,2)}px</span></td></tr>`}).join('');
+    live.vt.innerHTML=`<table class="vt"><thead><tr><th>Style</th><th>Size px</th><th>Line height px</th><th>Tracking</th></tr></thead><tbody>${rows}</tbody></table>`;
+    live.vt.querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>{S.sel=tr.dataset.id;render()});
+  }
   if(live.tiles){const id=S.sel,st=ST(id);
     if(id==='inline')live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${st.em}em</b></div><div class="tile"><small>Weight</small><b>${st.weight}</b></div><div class="tile"><small>Tracking</small><b>${fmt(st.ls)}</b></div>`;
-    else{const c=comp(id);live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${uv('size',c.size)}${U('size').lbl}</b></div><div class="tile"><small>Line height</small><b>${c.lh}px</b></div><div class="tile"><small>Tracking</small><b>${uv('ls',st.ls,c.size)}${U('ls').lbl}</b></div>`}
+    else{const c=comp(id),rw=compRaw(id),was=(a,b)=>Math.abs(a-b)>0.004?`<span class="was">from ${rnd(a,2)}</span>`:'';live.tiles.innerHTML=`<div class="tile"><small>Size</small><b>${uv('size',c.size)}${U('size').lbl}</b>${was(rw.size,c.size)}</div><div class="tile"><small>Line height</small><b>${c.lh}px</b>${was(rw.lh,c.lh)}</div><div class="tile"><small>Tracking</small><b>${uv('ls',st.ls,c.size)}${U('ls').lbl}</b></div>`}
     live.msgs.innerHTML=W[id].length?W[id].map(x=>`<div class="msg warn">${x}</div>`).join(''):'<div class="msg ok">Follows the type rules.</div>';
     if(id!=='inline'){const r=rec(id);
-      const inL=st.lh>=r.lh[0]&&st.lh<=r.lh[1],inT=st.ls>=r.ls[0]-1e-9&&st.ls<=r.ls[1]+1e-9;
+      const L=effLh(id),inL=L>=r.lh[0]-1e-9&&L<=r.lh[1]+1e-9,inT=st.ls>=r.ls[0]-1e-9&&st.ls<=r.ls[1]+1e-9;
       live.lhHint.className='hint '+(inL?'good':'bad');live.lhHint.textContent=`Suggested ${uv('lh',r.lh[0],r.size)}–${uv('lh',r.lh[1],r.size)} ${U('lh').lbl} for ${r.size}px text.`+(S.snap?' 4px snapping is on, so the preview moves in 4px steps.':'');
       live.lsHint.className='hint '+(inT?'good':'bad');live.lsHint.textContent=`Suggested ${uv('ls',r.ls[0],r.size)} to ${uv('ls',r.ls[1],r.size)} ${U('ls').lbl}.`}}
   const c=cpl(),[ca,cz]=CPL(),bad=c<ca||c>cz,b=comp('body');
@@ -978,7 +1015,7 @@ document.getElementById('pageSeg').addEventListener('click',e=>{const b=e.target
 document.getElementById('exportBtn').addEventListener('click',()=>{S.section='export';render()});
 const pvEl=document.getElementById('pv');
 pvEl.addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(!t)return;e.preventDefault();S.section='styles';S.sel=t.dataset.s;render();document.getElementById('inspBody').scrollTop=0});
-pvEl.addEventListener('mouseover',e=>{const t=e.target.closest('[data-s]');if(t&&!t.title){const d=DEF[t.dataset.s];t.title=`${d.g} / ${d.name} — click to edit`}});
+pvEl.addEventListener('mouseover',e=>{const t=e.target.closest('[data-s]');if(!t)return;const d=DEF[t.dataset.s];if(d.id==='inline'){t.title=`${d.g} / ${d.name} · ${ST('inline').em}em — click to edit`;return}const c=comp(d.id);t.title=`${d.g} / ${d.name} · ${c.size}px / ${c.lh}px · ${rnd(ST(d.id).ls,4)}em — click to edit`});
 document.getElementById('tSide').addEventListener('click',()=>setUI('side',!(S.ui.side&&!S.ui.focus)));
 document.getElementById('tInsp').addEventListener('click',()=>setUI('insp',!(S.ui.insp&&!S.ui.focus)));
 document.getElementById('tFocus').addEventListener('click',()=>setUI('focus',!S.ui.focus));
