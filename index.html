@@ -141,6 +141,11 @@ textarea{display:block;width:100%;min-height:220px;padding:12px;font:12px/20px v
 .crumb{display:flex;align-items:center;gap:6px;font-size:14px;line-height:20px;color:var(--muted);min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}
 .prev-head>.seg,.prev-head>.btn{flex:none}
 @media (max-width:1600px){.crumb{display:none}.vsep{display:none}}
+#tTheme,#tFocus{display:none}
+@media (min-width:1680px){#tTheme,#tFocus{display:grid}}
+@media (max-width:1400px){#exportBtn .lbl,#viewBtn span{display:none}#exportBtn,#viewBtn{padding:0 10px}}
+@media (max-width:1400px){.prev-head{padding:0 16px;gap:8px}.prev-head .seg button{padding:0 10px}}
+@media (max-width:1180px){.prev-head{flex-wrap:wrap;height:auto;min-height:64px;padding-top:12px;padding-bottom:12px}}
 .crumb b{color:var(--fg);font-weight:500}
 .prev-head .grow{flex:1}
 .prev-body{flex:1;overflow:auto;padding:16px 24px 48px}
@@ -399,6 +404,7 @@ select.unit{padding:0 22px 0 8px;font:500 12px/1 var(--mono);color:var(--fg-2);b
     <div class="crumb"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>Preview <span>/</span> <b id="crumbPage">Homepage</b></div>
     <div class="grow"></div>
     <div class="seg" id="pageSeg"><button data-p="home">Homepage</button><button data-p="article">Article</button></div>
+    <div class="seg" id="workSeg"><button data-w="explore" data-tip="Smooth values, every change shows">Explore</button><button data-w="final" data-tip="Whole-pixel sizes, 4px line heights">Finalise</button></div>
     <div class="seg" id="modeSeg"><button data-m="desktop">Desktop</button><button data-m="mobile">Mobile</button></div>
     <button class="icon-btn ghost" id="tTheme" aria-label="Change theme"></button>
     <div class="menu-wrap">
@@ -406,7 +412,7 @@ select.unit{padding:0 22px 0 8px;font:500 12px/1 var(--mono);color:var(--fg-2);b
       <div class="menu" id="viewMenu" hidden></div>
     </div>
     <button class="icon-btn" id="tFocus" aria-label="Focus mode"></button>
-    <button class="btn primary" id="exportBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Export</button>
+    <button class="btn primary" id="exportBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lbl">Export</span></button>
   </header>
   <div class="prev-body">
     <div class="status" id="status"></div>
@@ -807,7 +813,7 @@ function viewScale(){
     card('Units','How values are shown and typed. Exports include the common units.',null,
       h('div',{class:'unit-row'},...[['size','Font size'],['lh','Line height'],['ls','Tracking'],['space','Spacing']].map(([k,t])=>h('div',{},h('label',{text:t}),unitPick(k)))),
       h('div',{class:'hint',style:'margin-top:8px',text:'Figma uses px and % · CSS uses rem, unitless and em.'})),
-    card('Options','Rounding makes the preview move in steps. Keep it off while exploring, turn it on to finalise.',null,sw('Round sizes to whole pixels',S.round,v=>S.round=v),sw('Snap line heights to 4px grid',S.snap,v=>S.snap=v),sw('Code ligatures',S.ligatures,v=>S.ligatures=v))
+    card('Options','Explore keeps both off so every change shows. Finalise turns both on for clean, grid-aligned values. Switch at the top of the preview.',null,sw('Round sizes to whole pixels',S.round,v=>S.round=v),sw('Snap line heights to 4px grid',S.snap,v=>S.snap=v),sw('Code ligatures',S.ligatures,v=>S.ligatures=v))
   ];
 }
 function viewStyles(){
@@ -936,6 +942,7 @@ function render(){
   update();
 }
 function update(){
+  document.querySelectorAll('#workSeg button').forEach(b=>b.classList.toggle('on',b.dataset.w==='final'?(S.round&&S.snap):(!S.round&&!S.snap)));
   Object.values(S.fonts).forEach(loadFont);
   document.getElementById('gen').textContent=genCSS();
   const pv=document.getElementById('pv');pv.className='pv '+S.mode;pv.dataset.page=S.page;
@@ -958,13 +965,14 @@ function update(){
   const c=cpl(),[ca,cz]=CPL(),bad=c<ca||c>cz,b=comp('body');
   if(live.cplTile)live.cplTile.innerHTML=`<div class="tile"><small>Characters per line</small><b style="color:${bad?'var(--warn)':'var(--ok)'}">${c}</b></div><div class="tile"><small>Target · ${DEV()}</small><b>${ca}–${cz}</b></div>`;
   const stt=document.getElementById('status');stt.className='status '+S.mode;
-  stt.innerHTML=`<span class="chip">${S.mode==='desktop'?'Desktop':'Mobile · 390px'}</span><span class="chip">Body <b>${b.size}/${b.lh}</b></span><span class="chip">Ratio <b>${S.ratio[S.mode]}</b></span><span class="chip ${bad?'bad':'good'}">Line length <b>${c}</b></span><span class="chip ${total?'bad':'good'}">${total?`<b>${total}</b> warnings`:'All rules OK'}</span>`;
+  stt.innerHTML=`<span class="chip ${S.round&&S.snap?'good':''}">${S.round&&S.snap?'Finalise · 4px grid':!S.round&&!S.snap?'Explore · smooth':'Custom rounding'}</span><span class="chip">${S.mode==='desktop'?'Desktop':'Mobile · 390px'}</span><span class="chip">Body <b>${b.size}/${b.lh}</b></span><span class="chip">Ratio <b>${S.ratio[S.mode]}</b></span><span class="chip ${bad?'bad':'good'}">Line length <b>${c}</b></span><span class="chip ${total?'bad':'good'}">${total?`<b>${total}</b> warnings`:'All rules OK'}</span>`;
   save();
 }
 
 /* =========================================================
    Events
    ========================================================= */
+document.getElementById('workSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const fin=b.dataset.w==='final';S.round=fin;S.snap=fin;render()});
 document.getElementById('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.mode=b.dataset.m;render()}});
 document.getElementById('pageSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.page=b.dataset.p;render()}});
 document.getElementById('exportBtn').addEventListener('click',()=>{S.section='export';render()});
